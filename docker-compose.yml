@@ -1,0 +1,48 @@
+version: "3.9"
+services:
+  pg_federator:
+    image: chumaky/postgres_mysql_fdw:latest
+    container_name: pg_federator
+    environment:
+      POSTGRES_PASSWORD: fedpass
+      POSTGRES_USER: feduser
+      POSTGRES_DB: globaldb
+    ports:
+      - "5433:5432"
+    volumes:
+      - ./init/federator:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U feduser -d globaldb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pg_source:
+    image: postgres:16
+    container_name: pg_source
+    environment:
+      POSTGRES_PASSWORD: srcpass
+      POSTGRES_USER: srcuser
+      POSTGRES_DB: ventas_pg
+    ports:
+      - "5434:5432"
+    volumes:
+      - ./init/pg:/docker-entrypoint-initdb.d
+
+  mysql_source:
+    image: mysql:8
+    container_name: mysql_source
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: ventas_mysql
+      MYSQL_USER: mysqluser
+      MYSQL_PASSWORD: mysqlpass
+    # habilita la carga del CSV desde /var/lib/mysql-files
+    command: ["--secure-file-priv=/var/lib/mysql-files", "--local-infile=1"]
+    ports:
+      - "3307:3306"
+    volumes:
+      # tus scripts SQL siguen ejecutándose aquí
+      - ./init/mysql:/docker-entrypoint-initdb.d
+      # y montamos el CSV también en el directorio permitido
+      - ./init/mysql:/var/lib/mysql-files
